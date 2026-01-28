@@ -1,0 +1,347 @@
+{% extends "base.html" %}
+{% block title %}Agenda de Citas{% endblock %}
+{% block page_title %}Agenda de Citas{% endblock %}
+{% block content %}
+
+<a href="{% url 'agenda:nueva' %}"
+   class="inline-flex items-center bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-4 py-2 rounded-full shadow mb-4">
+  + Agendar nueva cita
+</a>
+
+<div class="bg-white shadow-xl rounded-2xl p-4 sm:p-6 space-y-4 max-w-6xl mx-auto">
+
+  <style>
+    /* fila de cita nueva */
+    .cita-nueva {
+      animation: citaBlink 1s linear infinite;
+    }
+    @keyframes citaBlink {
+      0%, 100% { background-color: #fffbe6; }
+      50%      { background-color: #ffeaa7; }
+    }
+
+    /* botón de día con citas nuevas */
+    .dia-nuevo {
+      box-shadow: 0 0 0 2px #f59e0b;
+    }
+
+    /* botón de mes con citas nuevas */
+    .mes-nuevo {
+      position: relative;
+    }
+    .mes-nuevo::after {
+      content: "";
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background-color: #f97316; /* puntito naranja */
+    }
+  </style>
+
+  {# ----- Botones de MES + anterior / siguiente ----- #}
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+
+    {# Mes anterior (usa el primer mes de la lista como referencia) #}
+    <div>
+      {% if months and months|length > 0 %}
+        {% with curr=months.0 %}
+          <a href="?month={{ prev_month }}&date={{ prev_month_first_day }}"
+             class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-sm">
+            ← Mes anterior
+          </a>
+        {% endwith %}
+      {% endif %}
+    </div>
+
+    {# Pestañas de meses #}
+    <div class="flex flex-wrap items-center gap-2">
+      {% for m in months %}
+        <a href="?month={{ m.value }}"
+           data-month="{{ m.value }}"
+           class="px-3 py-1.5 rounded-lg border text-sm
+                  {% if m.is_active %} bg-slate-900 text-white border-slate-900
+                  {% else %} hover:bg-slate-50 border-slate-300 text-slate-700 {% endif %}
+                  {% if m.has_new %} mes-nuevo{% endif %}">
+          {{ m.label }}
+        </a>
+      {% endfor %}
+    </div>
+
+    {# Mes siguiente (el segundo mes de la lista suele ser el siguiente) #}
+    <div>
+      {% if months and months|length > 1 %}
+        {% with nextm=months.1 %}
+          <a href="?month={{ next_month }}&date={{ next_month_first_day }}"
+             class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-sm">
+            Mes siguiente →
+          </a>
+        {% endwith %}
+      {% endif %}
+    </div>
+  </div>
+
+  {# ----- Encabezado Día + navegación entre días con citas ----- #}
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="text-slate-700 flex items-center gap-2">
+      {% if selected_day %}
+        <h2 class="text-lg font-semibold">
+          Citas del {{ selected_day|date:"l \\d\\e F Y" }}
+        </h2>
+      {% else %}
+        <h2 class="text-lg font-semibold">Sin citas en este mes</h2>
+      {% endif %}
+
+      {# 🔔 badge de citas nuevas de ESTE día #}
+      {% if citas_nuevas_ids %}
+        <span id="badge-citas-nuevas"
+              class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">
+          {{ citas_nuevas_ids|length }} cita nueva{{ citas_nuevas_ids|length|pluralize }}
+        </span>
+      {% endif %}
+      {% if citas %}
+        <p class="text-slate-500 text-sm ml-2">{{ citas|length }} cita(s)</p>
+      {% endif %}
+    </div>
+
+    <div class="flex items-center gap-2">
+      {% if prev_day %}
+        <a class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-sm"
+           href="?month={{ selected_month }}&date={{ prev_day|date:'Y-m-d' }}">⟵ Anterior</a>
+      {% endif %}
+      {% if next_day %}
+        <a class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-sm"
+           href="?month={{ selected_month }}&date={{ next_day|date:'Y-m-d' }}">Siguiente ⟶</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {# ----- Tabla del día seleccionado ----- #}
+  {% if citas %}
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200">
+        <thead class="bg-slate-50 text-slate-700 text-sm uppercase">
+          <tr>
+            <th class="px-4 py-2 text-left">Paciente</th>
+            <th class="px-4 py-2 text-left">Odontólogo</th>
+            <th class="px-4 py-2 text-left">Fecha</th>
+            <th class="px-4 py-2 text-left">Hora</th>
+            <th class="px-4 py-2 text-left">Motivo</th>
+            <th class="px-4 py-2 text-left">Origen</th>
+            <th class="px-4 py-2 text-left">Estado</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 text-slate-700">
+          {% for c in citas %}
+            {% with s=c.estado_visual %}
+
+            {# ----- Cita en PROCESO: solo 1 inline, sin cerrar ni abrir más ----- #}
+            {% if s == "proceso" %}
+            <tr id="row-{{ c.id }}"
+                data-cita-id="{{ c.id }}"
+                data-cita-date="{{ c.fecha_hora_inicio|date:'Y-m-d' }}"
+                data-cita-month="{{ c.fecha_hora_inicio|date:'Y-m' }}"
+                data-inline-url="{% url 'agenda:cita_inline' c.id %}"
+                class="transition hover:bg-slate-50 cursor-pointer
+                       {% if c.id in citas_nuevas_ids %} cita-nueva{% endif %}"
+                onclick="openProcesoInline({{ c.id }})">
+            {% elif s == "finalizada" %}
+            {# ----- Cita FINALIZADA: se puede abrir/cerrar libremente con htmx ----- #}
+            <tr id="row-{{ c.id }}"
+                data-cita-id="{{ c.id }}"
+                data-cita-date="{{ c.fecha_hora_inicio|date:'Y-m-d' }}"
+                data-cita-month="{{ c.fecha_hora_inicio|date:'Y-m' }}"
+                class="transition hover:bg-slate-50 cursor-pointer
+                       {% if c.id in citas_nuevas_ids %} cita-nueva{% endif %}"
+                hx-get="{% url 'agenda:cita_inline' c.id %}"
+                hx-target="#inline-slot-{{ c.id }}"
+                hx-swap="afterend"
+                hx-on="htmx:beforeRequest: window._inlineBeforeRequest(event, {{ c.id }})">
+            {% else %}
+            {# ----- Otros estados (pendiente / no_asistido): solo lectura, sin inline ----- #}
+            <tr id="row-{{ c.id }}"
+                data-cita-id="{{ c.id }}"
+                data-cita-date="{{ c.fecha_hora_inicio|date:'Y-m-d' }}"
+                data-cita-month="{{ c.fecha_hora_inicio|date:'Y-m' }}"
+                class="transition cursor-not-allowed opacity-75
+                       {% if c.id in citas_nuevas_ids %} cita-nueva{% endif %}">
+            {% endif %}
+
+              <td class="px-4 py-2 font-medium">
+                {{ c.paciente.nombres }} {{ c.paciente.apellidos }}
+              </td>
+              <td class="px-4 py-2">
+                {{ c.odontologo.get_full_name|default:c.odontologo.username }}
+              </td>
+              <td class="px-4 py-2">{{ c.fecha_hora_inicio|date:"d/m/Y" }}</td>
+              <td class="px-4 py-2">{{ c.fecha_hora_inicio|time:"H:i" }}</td>
+              <td class="px-4 py-2">{{ c.motivo|default:"—" }}</td>
+              <td class="px-4 py-2 text-sm">
+                {% if c.origen == "chatbot" %}
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">💬 Chatbot</span>
+                {% elif c.origen == "web" %}
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">🌐 Web</span>
+                {% else %}
+                  <span class="text-slate-500">{{ c.origen|default:"—" }}</span>
+                {% endif %}
+              </td>
+              <td class="px-4 py-2 text-sm font-semibold">
+                {% if s == "finalizada" %}
+                  <span class="text-rose-600">Finalizada</span>
+                {% elif s == "proceso" %}
+                  <span class="text-blue-700">En proceso</span>
+                {% elif s == "pendiente" %}
+                  <span class="text-amber-500">Pendiente</span>
+                {% elif s == "no_asistido" %}
+                  <span class="text-slate-600">No asistió</span>
+                {% else %}
+                  <span class="text-slate-600">{{ c.get_estado_display }}</span>
+                {% endif %}
+              </td>
+            </tr>
+
+            <tr id="inline-slot-{{ c.id }}" class="hidden"></tr>
+            {% endwith %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-slate-500">No hay citas para este día.</p>
+  {% endif %}
+
+  {# ----- Mini calendario de días disponibles ----- #}
+  {% if available_days %}
+    <div class="flex flex-wrap gap-2 justify-center pt-2">
+      {% for d in available_days %}
+        <a href="?month={{ selected_month }}&date={{ d|date:'Y-m-d' }}"
+           data-day="{{ d|date:'Y-m-d' }}"
+           class="px-3 py-1 rounded-md border text-sm
+                  {% if d == selected_day %} bg-slate-900 text-white border-slate-900
+                  {% else %} border-slate-300 hover:bg-slate-50 text-slate-700 {% endif %}
+                  {% if new_days and d in new_days %} dia-nuevo{% endif %}">
+          {{ d|date:"d/m" }}
+        </a>
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>
+
+<script src="https://unpkg.com/htmx.org@1.9.12"></script>
+<script>
+  // -------- Animación al insertar inline --------
+  document.addEventListener("htmx:afterSwap", function (e) {
+    const el = e.detail.target.nextElementSibling;
+    if (el && el.id && el.id.startsWith("inline-cita-")) {
+      el.style.opacity = 0;
+      el.style.transform = "translateY(-5px)";
+      requestAnimationFrame(() => {
+        el.style.transition = "all 0.25s ease";
+        el.style.opacity = 1;
+        el.style.transform = "translateY(0)";
+      });
+    }
+  });
+
+  // Cerrar otros inlines cuando se abre uno (para finalizadas)
+  window._inlineBeforeRequest = function (evt, id) {
+    document.querySelectorAll('tr[id^="inline-cita-"]').forEach(el => {
+      if (el.id !== ('inline-cita-' + id)) el.remove();
+    });
+    const current = document.getElementById('inline-cita-' + id);
+    if (current) {
+      current.style.transition = "all 0.2s ease";
+      current.style.opacity = 0;
+      current.style.transform = "translateY(-5px)";
+      setTimeout(() => current.remove(), 180);
+      evt.preventDefault();
+    }
+  };
+
+  // -------- Quitar parpadeo y avisar al backend cuando se abre una cita nueva --------
+  document.addEventListener("click", function (e) {
+    const tr = e.target.closest("tr.cita-nueva");
+    if (!tr) return;
+
+    const citaId    = tr.dataset.citaId;
+    const citaDate  = tr.dataset.citaDate;
+    const citaMonth = tr.dataset.citaMonth;
+
+    // 1. quitar parpadeo de la fila
+    tr.classList.remove("cita-nueva");
+
+    // 2. quitar badge del encabezado
+    const badge = document.getElementById("badge-citas-nuevas");
+    if (badge) badge.remove();
+
+    // 3. quitar resaltado del día
+    document.querySelectorAll(`a[data-day="${citaDate}"]`).forEach(a => {
+      a.classList.remove("dia-nuevo");
+    });
+
+    // 4. quitar puntito del mes
+    document.querySelectorAll(`a[data-month="${citaMonth}"]`).forEach(a => {
+      a.classList.remove("mes-nuevo");
+    });
+
+    // 5. avisar al backend para no marcarla de nuevo
+    fetch("{% url 'agenda:ack_cita_nueva' %}", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": "{{ csrf_token }}",
+      },
+      body: JSON.stringify({ id: citaId })
+    });
+  });
+
+  // -------- Manejo especial para citas en proceso --------
+  let inlineAbierto = false;
+
+  function openProcesoInline(id) {
+    if (inlineAbierto) return;  // ya hay uno abierto
+
+    inlineAbierto = true;
+    window._autoRefreshEnabled = false;
+
+    // Cerrar cualquier inline existente
+    document.querySelectorAll('tr[id^="inline-cita-"]').forEach(el => el.remove());
+
+    const row = document.getElementById('row-' + id);
+    if (!row) return;
+    const url = row.dataset.inlineUrl;
+
+    htmx.ajax('GET', url, {
+      target: '#inline-slot-' + id,
+      swap: 'afterend'
+    });
+  }
+
+  // -------- Auto-refresh inteligente --------
+  let autoRefreshTimer = null;
+  const AUTO_REFRESH_MS = 30000; // 30 segundos
+
+  function programarAutoRefresh() {
+    if (autoRefreshTimer) {
+      clearTimeout(autoRefreshTimer);
+      autoRefreshTimer = null;
+    }
+
+    autoRefreshTimer = setTimeout(function () {
+      const hayInlineAbierto = !!document.querySelector('.cita-inline-block');
+
+      if (document.hidden || hayInlineAbierto || window._autoRefreshEnabled === false) {
+        // Reprogramamos sin recargar
+        programarAutoRefresh();
+      } else {
+        window.location.reload();
+      }
+    }, AUTO_REFRESH_MS);
+  }
+
+  document.addEventListener('DOMContentLoaded', programarAutoRefresh);
+</script>
+
+{% endblock %}

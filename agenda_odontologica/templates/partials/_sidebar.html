@@ -1,0 +1,48 @@
+{% with app=request.resolver_match.app_name url_name=request.resolver_match.url_name %}
+<div class="sidebar-inner text-slate-700">
+  <!-- Logo / nombre sistema -->
+  <div class="sidebar-logo">
+    <div class="sidebar-logo-icon">
+      O
+    </div>
+    <div class="sidebar-logo-text">
+      <div class="sidebar-logo-title">OdontoBot</div>
+      <div class="sidebar-logo-subtitle">Agenda clínica</div>
+    </div>
+  </div>
+
+  <!-- Navegación -->
+  <nav class="sidebar-nav">
+    <!-- Agenda -->
+    <a href="{% url 'agenda:lista' %}"
+       class="sidebar-link {% if app == 'agenda' and url_name == 'lista' %}sidebar-link-active{% endif %}">
+      <span class="sidebar-icon">📅</span>
+      <span class="sidebar-link-label">Agenda Citas</span>
+    </a>
+
+    <!-- Pacientes -->
+    <a href="{% url 'pacientes:lista' %}"
+       class="sidebar-link {% if app == 'pacientes' %}sidebar-link-active{% endif %}">
+      <span class="sidebar-icon">👥</span>
+      <span class="sidebar-link-label">Pacientes</span>
+    </a>
+
+    <!-- Dashboard solo admin -->
+    {% if request.user.is_authenticated and request.user.rol == "admin" %}
+      <a href="{% url 'agenda:dashboard' %}"
+         class="sidebar-link {% if app == 'agenda' and url_name|slice:":9" == 'dashboard' %}sidebar-link-active{% endif %}">
+        <span class="sidebar-icon">📊</span>
+        <span class="sidebar-link-label">Dashboard</span>
+      </a>
+    {% endif %}
+  </nav>
+
+  <!-- Botón colapsar -->
+  <div class="sidebar-footer">
+    <button id="sidebar-toggle" type="button" class="sidebar-toggle-btn">
+      <span class="sidebar-toggle-icon">⮜</span>
+      <span class="sidebar-toggle-label">Contraer menú</span>
+    </button>
+  </div>
+</div>
+{% endwith %}

@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+{% block title %}Editar paciente{% endblock %}
+{% block page_title %}Editar paciente{% endblock %}
+
+{% block content %}
+
+<div class="bg-white rounded-2xl shadow p-6 max-w-2xl mx-auto">
+
+  <form id="form-edit" method="post" class="space-y-5">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+      <div class="text-red-600 text-sm">
+        {{ form.non_field_errors }}
+      </div>
+    {% endif %}
+
+    <!-- Nombres -->
+    <div>
+      <label class="block text-sm font-medium text-slate-700 mb-1">Nombres:</label>
+      {{ form.nombres }}
+      {% if form.nombres.errors %}
+        <p class="mt-1 text-sm text-red-600">{{ form.nombres.errors.0 }}</p>
+      {% endif %}
+    </div>
+
+    <!-- Apellidos -->
+    <div>
+      <label class="block text-sm font-medium text-slate-700 mb-1">Apellidos:</label>
+      {{ form.apellidos }}
+      {% if form.apellidos.errors %}
+        <p class="mt-1 text-sm text-red-600">{{ form.apellidos.errors.0 }}</p>
+      {% endif %}
+    </div>
+
+    <!-- Teléfono -->
+    <div>
+      <label class="block text-sm font-medium text-slate-700 mb-1">Teléfono:</label>
+      {{ form.telefono }}
+      <p class="mt-1 text-xs text-slate-500">
+        Escribir el número <span class="font-semibold">sin el cero</span> → <code>991234567</code><br>
+        Se guardará como <code>+593991234567</code>.
+      </p>
+      {% if form.telefono.errors %}
+        <p class="mt-1 text-sm text-red-600">{{ form.telefono.errors.0 }}</p>
+      {% endif %}
+    </div>
+
+    <!-- Email -->
+    <div>
+      <label class="block text-sm font-medium text-slate-700 mb-1">Email:</label>
+      {{ form.email }}
+      <p class="mt-1 text-xs text-slate-500">
+        Solo correos personales (gmail, hotmail, outlook, yahoo, icloud).
+      </p>
+      {% if form.email.errors %}
+        <p class="mt-1 text-sm text-red-600">{{ form.email.errors.0 }}</p>
+      {% endif %}
+    </div>
+
+    {% if form.sexo %}
+    <div>
+      <label class="block text-sm font-medium text-slate-700 mb-1">Género:</label>
+      {{ form.sexo }}
+      {% if form.sexo.errors %}
+        <p class="mt-1 text-sm text-red-600">{{ form.sexo.errors.0 }}</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if form.fecha_nacimiento %}
+    <div>
+      <label class="block text-sm font-medium text-slate-700 mb-1">Fecha de nacimiento:</label>
+      {{ form.fecha_nacimiento }}
+      {% if form.fecha_nacimiento.errors %}
+        <p class="mt-1 text-sm text-red-600">{{ form.fecha_nacimiento.errors.0 }}</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="flex justify-end gap-2 pt-2">
+      <a href="{% url 'pacientes:detalle' object.pk %}"
+         class="inline-flex items-center justify-center rounded-lg border px-4 py-2.5
+                border-slate-300 text-slate-700 hover:bg-slate-50 hover:border-slate-400
+                focus:outline-none focus:ring-2 focus:ring-slate-300">
+        Cancelar
+      </a>
+
+      <button id="btn-guardar" type="submit"
+              class="inline-flex items-center justify-center rounded-lg px-4 py-2.5
+                     bg-emerald-600 text-white hover:bg-emerald-700
+                     focus:outline-none focus:ring-2 focus:ring-emerald-400">
+        Guardar cambios
+      </button>
+    </div>
+  </form>
+</div>
+
+<!-- Modal con transición suave -->
+<style>
+  /* contenedor: fade */
+  .modal-hidden { opacity: 0; pointer-events: none; }
+  .modal-visible { opacity: 1; pointer-events: auto; transition: opacity 200ms ease; }
+  /* tarjeta: slide + fade */
+  .card-enter   { transform: translateY(12px); opacity: 0; }
+  .card-show    { transform: translateY(0);   opacity: 1;  transition: transform 220ms ease, opacity 220ms ease; }
+</style>
+
+<div id="modal-confirm"
+     class="fixed inset-0 z-50 flex items-center justify-center modal-hidden">
+  <!-- fondo -->
+  <div class="absolute inset-0 bg-black/40"></div>
+
+  <!-- tarjeta -->
+  <div id="modal-card"
+       class="relative bg-white rounded-2xl shadow-xl w-full max-w-md p-6 card-enter">
+    <h3 class="text-lg font-semibold text-slate-900 mb-2">Confirmar cambios</h3>
+    <p class="text-slate-700">
+      Has realizado cambios en la información de
+      <span class="font-semibold">{{ object.nombres }} {{ object.apellidos }}</span>.
+      ¿Deseas guardar estos cambios?
+    </p>
+
+    <div class="mt-5 flex justify-end gap-2">
+      <button id="btn-no"
+              class="rounded-lg px-4 py-2.5 border border-slate-300 text-slate-700 hover:bg-slate-50">
+        No
+      </button>
+      <button id="btn-si"
+              class="rounded-lg px-4 py-2.5 bg-emerald-600 text-white hover:bg-emerald-700">
+        Sí, guardar
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const form  = document.getElementById('form-edit');
+    const modal = document.getElementById('modal-confirm');
+    const card  = document.getElementById('modal-card');
+    const btnSi = document.getElementById('btn-si');
+    const btnNo = document.getElementById('btn-no');
+
+    let allowSubmit = false;
+
+    // Snapshot inicial
+    const initial = {};
+    Array.from(form.elements).forEach(el => {
+      if (!el.name || el.name === 'csrfmiddlewaretoken') return;
+      let v;
+      if (el.type === 'checkbox') v = el.checked;
+      else if (el.type === 'radio') { if (el.checked) v = el.value; }
+      else v = el.value;
+      if (initial[el.name] === undefined) initial[el.name] = v ?? '';
+    });
+
+    function isDirty() {
+      return Object.keys(initial).some(name => {
+        const el = form.elements[name];
+        if (!el) return false;
+        let cur;
+        if (el.type === 'checkbox') cur = el.checked;
+        else if (el.type === 'radio') {
+          const checked = form.querySelector(`input[name="${name}"]:checked`);
+          cur = checked ? checked.value : '';
+        } else cur = el.value;
+        return String(cur ?? '') !== String(initial[name] ?? '');
+      });
+    }
+
+    function openModal() {
+      // muestra contenedor con fade
+      modal.classList.remove('modal-hidden');
+      modal.classList.add('modal-visible');
+      // pequeño delay para permitir transición de la tarjeta
+      requestAnimationFrame(() => {
+        // forzamos un segundo frame para asegurar el repaint
+        requestAnimationFrame(() => {
+          card.classList.add('card-show');
+        });
+      });
+    }
+
+    function closeModal() {
+      // oculta la tarjeta primero
+      card.classList.remove('card-show');
+      // y al final oculta el contenedor
+      setTimeout(() => {
+        modal.classList.remove('modal-visible');
+        modal.classList.add('modal-hidden');
+      }, 180);
+    }
+
+    form.addEventListener('submit', function (e) {
+      if (allowSubmit) return; // ya confirmado
+      if (isDirty()) {
+        e.preventDefault();
+        openModal();
+      }
+      // si no hay cambios, que envíe normal
+    });
+
+    btnSi.addEventListener('click', function () {
+      allowSubmit = true;
+      form.submit();
+    });
+
+    btnNo.addEventListener('click', function () {
+      // volver a la ficha sin guardar
+      window.location.href = "{% url 'pacientes:detalle' object.pk %}";
+    });
+
+    // Cerrar con ESC o clic en fondo
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') closeModal();
+    });
+    modal.addEventListener('click', (ev) => {
+      // si clic en el fondo (no en la tarjeta)
+      if (ev.target === modal) closeModal();
+    });
+  })();
+</script>
+{% endblock %}

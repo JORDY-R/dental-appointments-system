@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+  <!-- Tarjetas -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+    <div class="bg-white rounded-2xl shadow p-4">
+      <div class="text-slate-500 text-sm">Pacientes</div>
+      <div id="card-total-pac" class="text-3xl font-bold text-slate-900">—</div>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow p-4">
+      <div class="text-slate-500 text-sm">Citas (total)</div>
+      <div id="card-total-citas" class="text-3xl font-bold text-slate-900">—</div>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow p-4">
+      <div class="text-slate-500 text-sm">Citas (mes actual)</div>
+      <div id="card-total-mes" class="text-3xl font-bold text-slate-900">—</div>
+    </div>
+  </div>
+
+  <!-- Navegación (links entre páginas) -->
+{% include "agenda/dashboard/_nav.html" with active_tab="citas" %}
+
+  <!-- Gráficos de Citas -->
+  <section id="tab-citas">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+      <div class="bg-white rounded-2xl shadow p-5">
+        <div class="font-semibold text-slate-900 mb-4">Citas por estado</div>
+        <canvas id="chartEstados" height="140"></canvas>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow p-5">
+        <div class="font-semibold text-slate-900 mb-4">Citas por origen</div>
+        <canvas id="chartOrigen" height="140"></canvas>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow p-5">
+        <div class="font-semibold text-slate-900 mb-4">Top 5 motivos</div>
+        <canvas id="chartMotivos" height="140"></canvas>
+      </div>
+
+      <!-- SOLO este card tiene selector de rango (sr) -->
+      <div class="bg-white rounded-2xl shadow p-5 relative">
+        <div class="font-semibold text-slate-900 mb-4">Citas por día</div>
+
+        <form method="get" class="absolute right-5 top-5">
+          {% with sr=request.GET.sr|default:'14d' %}
+            <select name="sr" class="border rounded-lg px-2 py-1 text-sm" onchange="this.form.submit()">
+              <option value="7d"  {% if sr == '7d' %}selected{% endif %}>Últimos 7 días</option>
+              <option value="14d" {% if sr == '14d' %}selected{% endif %}>Últimos 14 días</option>
+              <option value="30d" {% if sr == '30d' %}selected{% endif %}>Últimos 30 días</option>
+              <option value="90d" {% if sr == '90d' %}selected{% endif %}>Últimos 90 días</option>
+            </select>
+          {% endwith %}
+        </form>
+
+        <canvas id="chartSerie" height="140"></canvas>
+      </div>
+
+    </div>
+  </section>
+</div>
+
+<!-- Solo Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  // Datos del backend
+  const DASH = {{ dash_json|safe }};
+
+  // KPIs
+  document.getElementById('card-total-pac').textContent   = DASH.cards.total_pacientes;
+  document.getElementById('card-total-citas').textContent = DASH.cards.total_citas;
+  document.getElementById('card-total-mes').textContent   = DASH.cards.total_citas_mes;
+
+  // Barras: Estados
+  new Chart(document.getElementById('chartEstados'), {
+    type: 'bar',
+    data: { labels: DASH.estados.labels, datasets: [{ label: 'Citas', data: DASH.estados.values }] },
+    options: { responsive: true, plugins: { legend: { display: false } } }
+  });
+
+  // Dona: Origen
+  new Chart(document.getElementById('chartOrigen'), {
+    type: 'doughnut',
+    data: { labels: DASH.origenes.labels, datasets: [{ data: DASH.origenes.values }] },
+    options: { responsive: true }
+  });
+
+  // Barras: Motivos
+  new Chart(document.getElementById('chartMotivos'), {
+    type: 'bar',
+    data: { labels: DASH.motivos.labels, datasets: [{ label: 'Citas', data: DASH.motivos.values }] },
+    options: { responsive: true, plugins: { legend: { display: false } } }
+  });
+
+  // Línea: Serie
+  const realMax = Math.max(...DASH.series.values, 0);
+  const suggestedY = realMax < 5 ? 5 : Math.ceil(realMax * 1.2);
+  new Chart(document.getElementById('chartSerie'), {
+    type: 'line',
+    data: { labels: DASH.series.labels, datasets: [{ label: 'Citas/día', data: DASH.series.values, tension: 0.3, fill: false }] },
+    options: { responsive: true, scales: { y: { beginAtZero: true, suggestedMax: suggestedY } } }
+  });
+</script>
+{% endblock %}

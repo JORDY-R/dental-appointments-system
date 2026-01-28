@@ -1,0 +1,23 @@
+{% with active="bg-slate-900 text-white border-slate-900" inactive="border-slate-300 text-slate-700" %}
+<div class="flex gap-2 mb-2">
+  <a href="{% url 'agenda:dashboard' %}"
+     class="rounded-lg px-3 py-1.5 border {% if active_tab == 'citas' %}{{ active }}{% else %}{{ inactive }}{% endif %}">
+     Citas
+  </a>
+
+  <a href="{% url 'agenda:dashboard_pacientes' %}"
+     class="rounded-lg px-3 py-1.5 border {% if active_tab == 'pacientes' %}{{ active }}{% else %}{{ inactive }}{% endif %}">
+     Pacientes
+  </a>
+
+  <a href="{% url 'agenda:dashboard_ingresos' %}"
+     class="rounded-lg px-3 py-1.5 border {% if active_tab == 'ingresos' %}{{ active }}{% else %}{{ inactive }}{% endif %}">
+     Ingresos
+  </a>
+
+  <a href="{% url 'agenda:dashboard_alertas' %}"
+     class="rounded-lg px-3 py-1.5 border {% if active_tab == 'alertas' %}{{ active }}{% else %}{{ inactive }}{% endif %}">
+     Alertas
+  </a>
+</div>
+{% endwith %}

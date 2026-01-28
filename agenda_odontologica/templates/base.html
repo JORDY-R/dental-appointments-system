@@ -1,0 +1,207 @@
+{% load static %}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Panel{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="{% static 'css/custom.css' %}">
+</head>
+
+<body class="bg-slate-50 {% if request.user.is_authenticated %}has-sidebar{% endif %}">
+  {# ===== Sidebar fija ===== #}
+  {% if request.user.is_authenticated %}
+    <aside class="sidebar">
+      {% include "partials/_sidebar.html" %}
+    </aside>
+  {% endif %}
+
+  {# ===== Contenido ===== #}
+  <div class="min-h-screen flex flex-col">
+    <main class="flex-1 {% if request.user.is_authenticated %}main-with-sidebar{% endif %}">
+      {% if request.user.is_authenticated %}
+      <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200">
+        <div class="px-6 py-4 flex items-center justify-between">
+          <h1 class="text-2xl sm:text-3xl font-bold text-slate-800">
+            {% block page_title %}{% endblock %}
+          </h1>
+
+          <a href="{% url 'usuarios:perfil' %}" class="flex items-center gap-3 group">
+            <div class="hidden sm:block text-right">
+              <div class="text-sm font-medium text-slate-700">
+                {{ request.user.get_full_name|default:request.user.email }}
+              </div>
+              <div class="text-xs text-slate-500 capitalize">
+                {{ request.user.get_rol_display|default:request.user.rol }}
+              </div>
+            </div>
+            <div class="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center
+                        text-slate-700 font-semibold group-hover:ring-2 group-hover:ring-sky-400">
+              {% with request.user.nombres|default:request.user.email as label %}
+                {{ label|slice:":1"|upper }}
+              {% endwith %}
+            </div>
+          </a>
+        </div>
+      </header>
+      {% endif %}
+
+      <section class="{% block section_class %}p-6{% endblock %}">
+        {% block content %}{% endblock %}
+      </section>
+    </main>
+  </div>
+
+  <!-- Para obtener los horarios de cita en la app web -->
+  <script src="https://unpkg.com/htmx.org@1.9.12" defer></script>
+
+  <!-- Modal de confirmación reutilizable -->
+  <div id="confirm-modal"
+       class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-5">
+      <h3 id="cm-title" class="text-lg font-semibold text-slate-900">
+        Confirmar acción
+      </h3>
+      <p id="cm-body" class="mt-2 text-slate-600">
+        ¿Seguro que deseas continuar?
+      </p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="cm-cancel"
+                class="rounded-lg border border-slate-300 px-4 py-2 hover:bg-slate-50">
+          No
+        </button>
+        <button id="cm-ok"
+                class="rounded-lg bg-emerald-600 px-4 py-2 text-white hover:bg-emerald-700">
+          Sí, continuar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Helper CSRF compartido
+    function getCookie(name) {
+      const m = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
+      return m ? decodeURIComponent(m[2]) : null;
+    }
+
+    (function () {
+      const $modal  = document.getElementById('confirm-modal');
+      const $title  = document.getElementById('cm-title');
+      const $body   = document.getElementById('cm-body');
+      const $ok     = document.getElementById('cm-ok');
+      const $cancel = document.getElementById('cm-cancel');
+
+      let payload = null;
+
+      function openConfirm({ title, body, url, vals, onDone }) {
+        payload = { url, vals, onDone };
+        $title.textContent = title || 'Confirmar acción';
+        $body.textContent  = body  || '¿Seguro que deseas continuar?';
+        $modal.classList.remove('hidden');
+        $modal.classList.add('flex');
+      }
+
+      function closeConfirm() {
+        $modal.classList.add('hidden');
+        $modal.classList.remove('flex');
+        payload = null;
+      }
+
+      $cancel.addEventListener('click', closeConfirm);
+
+      // Nuevo: usamos fetch y mostramos mensaje si la vista devuelve error
+      $ok.addEventListener('click', function () {
+        if (!payload) return;
+
+        const formData = new URLSearchParams();
+        for (const k in payload.vals) {
+          if (Object.prototype.hasOwnProperty.call(payload.vals, k)) {
+            formData.append(k, payload.vals[k]);
+          }
+        }
+
+        fetch(payload.url, {
+          method: "POST",
+          headers: {
+            "X-CSRFToken": getCookie("csrftoken") || "",
+            "X-Requested-With": "XMLHttpRequest",
+            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+          },
+          body: formData.toString(),
+        })
+        .then(async (res) => {
+          let data = {};
+          try {
+            data = await res.json();
+          } catch (e) {
+            // Si no viene JSON, dejamos data vacío
+          }
+
+          // Si la vista devuelve error (400) o ok=False, mostramos mensaje y NO recargamos
+          if (!res.ok || data.ok === false) {
+            const msg = (data && data.error) || "Ocurrió un error al procesar la solicitud.";
+            alert(msg);
+            return;
+          }
+
+          // Éxito: llamamos al callback (ej: window.location.reload())
+          if (typeof payload.onDone === 'function') {
+            payload.onDone();
+          }
+        })
+        .catch((err) => {
+          console.error(err);
+          alert("No se pudo comunicar con el servidor.");
+        })
+        .finally(() => {
+          closeConfirm();
+        });
+      });
+
+      // Hacemos disponible la función para los templates (botones Guardar/Finalizar)
+      window.confirmHTMX = openConfirm;
+    })();
+
+    // CSRF también para peticiones HTMX normales
+    document.body.addEventListener('htmx:configRequest', function (e) {
+      const token = getCookie('csrftoken');
+      if (token) e.detail.headers['X-CSRFToken'] = token;
+    });
+  </script>
+
+  <!-- Toggle del sidebar -->
+  <script>
+    (function () {
+      const body   = document.body;
+      const toggle = document.getElementById('sidebar-toggle');
+      if (!toggle) return;
+
+      const STORAGE_KEY = 'sidebar-collapsed';
+
+      // Estado inicial desde localStorage
+      if (localStorage.getItem(STORAGE_KEY) === '1') {
+        body.classList.add('sidebar-collapsed');
+      }
+
+      function updateIcon() {
+        const icon = toggle.querySelector('.sidebar-toggle-icon');
+        if (!icon) return;
+        icon.textContent = body.classList.contains('sidebar-collapsed') ? '⮞' : '⮜';
+      }
+
+      updateIcon();
+
+      toggle.addEventListener('click', function () {
+        body.classList.toggle('sidebar-collapsed');
+        localStorage.setItem(
+          STORAGE_KEY,
+          body.classList.contains('sidebar-collapsed') ? '1' : '0'
+        );
+        updateIcon();
+      });
+    })();
+  </script>
+</body>
+</html>

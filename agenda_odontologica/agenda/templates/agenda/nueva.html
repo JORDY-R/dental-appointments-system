@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% block title %}Agendar cita{% endblock %}
+{% block page_title %}Agendar cita{% endblock %}
+
+{% block content %}
+<!-- Botón regresar a la lista de citas -->
+<div class="mb-4">
+  <a href="{% url 'agenda:lista' %}"
+     class="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2.5
+            text-slate-700 hover:bg-slate-50">
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+    </svg>
+    Volver a citas
+  </a>
+</div>
+
+<div class="bg-white rounded-2xl shadow p-6 max-w-xl mx-auto">
+  {% if messages %}
+    <div class="mb-3 space-y-1">
+      {% for m in messages %}
+        <div class="text-sm {% if m.tags == 'error' %}text-red-600{% else %}text-emerald-700{% endif %}">
+          {{ m }}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <form method="post" class="space-y-4" id="form-cita">
+    {% csrf_token %}
+
+    <!-- CÉDULA -->
+    <div>
+      <label class="block text-sm font-medium text-slate-700">Cédula del paciente</label>
+      <input name="cedula" value="{{ cedula }}" required
+             class="mt-1 w-full rounded-xl border px-3 py-2" placeholder="10 dígitos" maxlength="10"
+             oninput="this.value=this.value.replace(/\\D/g,'').slice(0,10)" />
+      <p class="text-xs text-slate-500 mt-1">El paciente debe estar previamente registrado.</p>
+    </div>
+
+    <!-- FECHA Y TURNO -->
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="block text-sm font-medium text-slate-700">Fecha</label>
+        <input type="date" id="fecha" name="fecha" value="{{ fecha }}" required
+               class="mt-1 w-full rounded-xl border px-3 py-2"
+               min="{{ today_str }}"
+               hx-get="{% url 'agenda:slots' %}"
+               hx-include="#fecha,#turno"
+               hx-target="#hora"
+               hx-trigger="change"
+               hx-swap="innerHTML">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-slate-700">Turno</label>
+        <select id="turno" name="turno"
+                class="mt-1 w-full rounded-xl border px-3 py-2"
+                hx-get="{% url 'agenda:slots' %}"
+                hx-include="#fecha,#turno"
+                hx-target="#hora"
+                hx-trigger="change"
+                hx-swap="innerHTML">
+          <option value="manana" {% if turno == 'manana' %}selected{% endif %}>Mañana</option>
+          <option value="tarde"  {% if turno == 'tarde'  %}selected{% endif %}>Tarde</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- HORA -->
+    <div>
+      <label class="block text-sm font-medium text-slate-700">Hora</label>
+      <select id="hora" name="hora" required
+              class="mt-1 w-full rounded-xl border px-3 py-2"
+              hx-get="{% url 'agenda:slots' %}"
+              hx-include="#fecha,#turno"
+              hx-trigger="load"
+              hx-swap="innerHTML"
+              hx-target="#hora">
+        {% if slots %}
+          {% for h in slots %}
+            <option value="{{ h }}">{{ h }}</option>
+          {% endfor %}
+        {% else %}
+          <option value="">— No hay horarios disponibles —</option>
+        {% endif %}
+      </select>
+      <p class="text-xs text-slate-500 mt-1">Duración: 30 minutos</p>
+      <input type="hidden" name="duracion" value="30" />
+    </div>
+
+    <!-- MOTIVO -->
+    <div>
+      <label class="block text-sm font-medium text-slate-700">Motivo / Servicio</label>
+      <select name="motivo" id="motivo" required class="mt-1 w-full rounded-xl border px-3 py-2">
+        <option value="">— Selecciona —</option>
+        <option value="Limpieza"        {% if motivo == 'Limpieza' %}selected{% endif %}>Limpieza</option>
+        <option value="Control"         {% if motivo == 'Control' %}selected{% endif %}>Control</option>
+        <option value="Dolor de muela"  {% if motivo == 'Dolor de muela' %}selected{% endif %}>Dolor de muela</option>
+        <option value="Ortodoncia"      {% if motivo == 'Ortodoncia' %}selected{% endif %}>Ortodoncia</option>
+        <option value="Blanqueamiento"  {% if motivo == 'Blanqueamiento' %}selected{% endif %}>Blanqueamiento</option>
+      </select>
+    </div>
+
+    <!-- BOTONES -->
+    <div class="flex justify-end gap-2">
+      <a href="{% url 'agenda:lista' %}"
+         class="rounded-lg border px-4 py-2.5 border-slate-300 hover:bg-slate-50">
+        Cancelar
+      </a>
+      <!-- Importante: type="button" para abrir el modal -->
+      <button type="button" id="btn-open-confirm"
+              class="rounded-lg px-4 py-2.5 bg-emerald-600 text-white hover:bg-emerald-700">
+        Agendar
+      </button>
+    </div>
+  </form>
+</div>
+
+<!-- Modal de confirmación -->
+<div id="confirmModal" class="fixed inset-0 z-50 hidden">
+  <div class="absolute inset-0 bg-black/40"></div>
+  <div class="absolute inset-0 flex items-center justify-center p-4">
+    <div id="confirmCard"
+         class="w-full max-w-md bg-white rounded-xl shadow p-5 transition-all duration-200 opacity-0 scale-95">
+      <h3 class="text-lg font-semibold text-slate-900 mb-3">Confirmar cita</h3>
+      <div id="confirmSummary" class="text-sm text-slate-700 space-y-1"></div>
+      <div class="mt-4 flex justify-end gap-2">
+        <button type="button" id="btn-cancel"
+                class="rounded-lg border px-4 py-2.5 border-slate-300 hover:bg-slate-50">
+          Cancelar
+        </button>
+        <!-- Este envía el formulario real -->
+        <button type="button" id="btn-submit"
+                class="rounded-lg px-4 py-2.5 bg-emerald-600 text-white hover:bg-emerald-700">
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HTMX -->
+<script src="https://unpkg.com/htmx.org@1.9.12" defer></script>
+
+<!-- Lógica del modal -->
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const form      = document.getElementById('form-cita');
+  const btnOpen   = document.getElementById('btn-open-confirm');
+  const modal     = document.getElementById('confirmModal');
+  const card      = document.getElementById('confirmCard');
+  const btnCancel = document.getElementById('btn-cancel');
+  const btnSubmit = document.getElementById('btn-submit');
+  const summaryEl = document.getElementById('confirmSummary');
+
+  const cedula = form.querySelector('[name="cedula"]');
+  const fecha  = form.querySelector('#fecha');
+  const turno  = form.querySelector('#turno');
+  const hora   = form.querySelector('#hora');
+  const motivo = form.querySelector('#motivo');
+
+  function openModal() {
+    modal.classList.remove('hidden');
+    requestAnimationFrame(() => {
+      card.classList.remove('opacity-0', 'scale-95');
+      card.classList.add('opacity-100', 'scale-100');
+    });
+  }
+  function closeModal() {
+    card.classList.add('opacity-0', 'scale-95');
+    card.classList.remove('opacity-100', 'scale-100');
+    setTimeout(() => modal.classList.add('hidden'), 150);
+  }
+
+  function resumenHTML() {
+    const turnoTxt = turno.selectedOptions[0]?.text || '—';
+    const horaTxt  = hora.selectedOptions[0]?.text || '—';
+    const motTxt   = motivo.selectedOptions[0]?.text || '—';
+    return `
+      <p><b>Cédula:</b> ${cedula.value || '—'}</p>
+      <p><b>Fecha:</b> ${fecha.value || '—'}</p>
+      <p><b>Turno:</b> ${turnoTxt}</p>
+      <p><b>Hora:</b> ${horaTxt}</p>
+      <p><b>Motivo:</b> ${motTxt}</p>
+      <p class="text-xs text-slate-500 pt-2">Duración: 30 minutos</p>
+    `;
+  }
+
+  function validarAntesDeConfirmar() {
+    if (!cedula.value || cedula.value.length !== 10) {
+      alert('Ingresa una cédula válida (10 dígitos).');
+      return false;
+    }
+    if (!fecha.value) {
+      alert('Selecciona una fecha.');
+      return false;
+    }
+    if (!hora.value) {
+      alert('Selecciona una hora disponible.');
+      return false;
+    }
+    if (!motivo.value) {
+      alert('Selecciona un motivo/servicio.');
+      return false;
+    }
+    // Re-verificación simple: que la opción de hora no sea el placeholder
+    if (hora.value === '') {
+      alert('No hay horarios disponibles en esa fecha/turno.');
+      return false;
+    }
+    return true;
+  }
+
+  btnOpen.addEventListener('click', () => {
+    if (!validarAntesDeConfirmar()) return;
+    summaryEl.innerHTML = resumenHTML();
+    openModal();
+  });
+
+  btnCancel.addEventListener('click', () => {
+    closeModal();
+  });
+
+  btnSubmit.addEventListener('click', () => {
+    // Envía el formulario real
+    form.submit();
+  });
+});
+</script>
+{% endblock %}

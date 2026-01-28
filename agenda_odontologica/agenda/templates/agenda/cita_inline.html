@@ -1,0 +1,195 @@
+{# agenda/templates/agenda/cita_inline.html #}
+<tr id="inline-cita-{{ cita.id }}" class="cita-inline-block bg-slate-50 border-t border-slate-200">
+  <td colspan="7" class="p-0">
+    <div class="w-full max-w-full p-5">
+      {# Encabezado #}
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div class="text-sm text-slate-600 leading-snug">
+          <span class="font-medium text-slate-800">Paciente:</span>
+          {{ cita.paciente.nombres }} {{ cita.paciente.apellidos }} ·
+          <span class="font-medium text-slate-800">Fecha:</span> {{ cita.fecha_hora_inicio|date:"d/m/Y" }} ·
+          <span class="font-medium text-slate-800">Hora:</span> {{ cita.fecha_hora_inicio|time:"H:i" }} ·
+          <span class="font-medium text-slate-800">Motivo:</span> {{ cita.motivo|default:"—" }}
+        </div>
+
+        <div class="text-xs">
+          {% with s=cita.estado_visual %}
+            {% if s == "finalizada" %}
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">Finalizada</span>
+            {% elif s == "proceso" %}
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">En proceso</span>
+            {% elif s == "pendiente" %}
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">Pendiente</span>
+            {% elif s == "no_asistido" %}
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">No asistió</span>
+            {% else %}
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">{{ cita.get_estado_display }}</span>
+            {% endif %}
+          {% endwith %}
+        </div>
+      </div>
+
+      {# ======================= CONTENIDO ======================= #}
+      {% if editable %}
+        {# --------- FORM (Agenda) --------- #}
+        <form id="form-cita-{{ cita.id }}" class="space-y-4 text-sm">
+          {% csrf_token %}
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div class="col-span-full">
+              <label class="block text-xs font-medium text-slate-700">Descripción</label>
+              <textarea name="descripcion" rows="3"
+                        class="mt-1 w-full rounded-lg border px-3 py-2"
+                        placeholder="Resumen breve de lo realizado...">{{ cita.descripcion }}</textarea>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-700">Procedimiento</label>
+              <input name="procedimiento" value="{{ cita.procedimiento }}"
+                     class="mt-1 w-full rounded-lg border px-3 py-2"
+                     placeholder="Ej. Profilaxis / Obturación 16" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-700">Precio aplicado</label>
+              <div class="mt-1 flex items-center rounded-lg border px-2">
+                <span class="text-slate-500 mr-1">$</span>
+                <input name="precio_aplicado"
+                       value="{{ cita.precio_aplicado }}"
+                       inputmode="decimal"
+                       pattern="^\d+([.,]\d{1,2})?$"
+                       title="Use hasta 2 decimales. Ej.: 12.50"
+                       class="w-full py-2 outline-none"
+                       placeholder="0.00"
+                       oninput="this.value=this.value.replace(',', '.')">
+              </div>
+              <p class="text-xs text-slate-500 mt-1">Formato: 12.50 (dos decimales)</p>
+            </div>
+
+            {# NUEVO: método de pago #}
+            <div>
+              <label class="block text-xs font-medium text-slate-700">Método de pago</label>
+              <select name="metodo_pago"
+                      class="mt-1 w-full rounded-lg border px-3 py-2">
+                <option value="efectivo" {% if cita.metodo_pago == "efectivo" or not cita.metodo_pago %}selected{% endif %}>
+                  Efectivo
+                </option>
+                <option value="tarjeta" {% if cita.metodo_pago == "tarjeta" %}selected{% endif %}>
+                  Tarjeta
+                </option>
+                <option value="transferencia" {% if cita.metodo_pago == "transferencia" %}selected{% endif %}>
+                  Transferencia
+                </option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-700">Próximo paso</label>
+              <input name="proximo_paso" value="{{ cita.proximo_paso }}"
+                     class="mt-1 w-full rounded-lg border px-3 py-2"
+                     placeholder="Control en 6 meses" />
+            </div>
+
+            <div class="col-span-full">
+              <label class="block text-xs font-medium text-slate-700">Observaciones / Recomendaciones</label>
+              <textarea name="observaciones" rows="2"
+                        class="mt-1 w-full rounded-lg border px-3 py-2"
+                        placeholder="Indicaciones al paciente, cuidados, etc.">{{ cita.observaciones }}</textarea>
+            </div>
+          </div>
+
+          {# Botones SOLO en Agenda y SOLO mientras no esté finalizada / no_asistido #}
+          <div class="flex flex-wrap justify-end gap-2 pt-2">
+            <!-- Guardar -->
+            <button type="button"
+                    class="rounded-lg px-4 py-2 border border-slate-300 hover:bg-slate-100"
+                    data-url="{% url 'agenda:cita_guardar' cita.id %}"
+                    data-title="Guardar cambios"
+                    data-body="¿Deseas guardar los cambios realizados en esta cita?"
+                    onclick="confirmHTMX({
+                      title: this.dataset.title,
+                      body: this.dataset.body,
+                      url: this.dataset.url,
+                      vals: htmx.values(document.querySelector('#form-cita-{{ cita.id }}')),
+                      onDone: () => window.location.reload()
+                    })">
+              Guardar
+            </button>
+            {% if cita.estado != "finalizada" and cita.estado != "no_asistido" %}
+              <!-- No asistió -->
+              <button type="button"
+                      class="rounded-lg px-4 py-2 bg-amber-600 text-white hover:bg-amber-700"
+                      data-url="{% url 'agenda:cita_cambiar_estado' cita.id %}"
+                      data-vals='{"accion":"no_asistido"}'
+                      data-title="Marcar “No asistió”"
+                      data-body="¿Confirmas marcar esta cita como NO ASISTIÓ? Esta acción es permanente."
+                      onclick="confirmHTMX({
+                        title: this.dataset.title,
+                        body: this.dataset.body,
+                        url: this.dataset.url,
+                        vals: JSON.parse(this.dataset.vals),
+                        onDone: () => window.location.reload()
+                      })">
+                Marcar “No asistió”
+              </button>
+
+            {% endif %}
+          </div>
+
+        </form>
+
+      {% else %}
+        {# --------- SOLO LECTURA (Ficha Paciente) --------- #}
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+          <div class="col-span-full">
+            <div class="text-xs text-slate-500">Descripción</div>
+            <div class="font-medium text-slate-800">{{ cita.descripcion|default:"—" }}</div>
+          </div>
+
+          <div>
+            <div class="text-xs text-slate-500">Procedimiento</div>
+            <div class="font-medium text-slate-800">{{ cita.procedimiento|default:"—" }}</div>
+          </div>
+
+          <div>
+            <div class="text-xs text-slate-500">Precio aplicado</div>
+            <div class="font-medium text-slate-800">
+              {% if cita.precio_aplicado %}${{ cita.precio_aplicado }}{% else %}—{% endif %}
+            </div>
+          </div>
+
+          <div>
+            <div class="text-xs text-slate-500">Método de pago</div>
+            <div class="font-medium text-slate-800">
+              {% if cita.metodo_pago %}
+                {{ cita.get_metodo_pago_display }}
+              {% else %}
+                Efectivo
+              {% endif %}
+            </div>
+          </div>
+
+          <div>
+            <div class="text-xs text-slate-500">Próximo paso</div>
+            <div class="font-medium text-slate-800">{{ cita.proximo_paso|default:"—" }}</div>
+          </div>
+
+          <div class="col-span-full">
+            <div class="text-xs text-slate-500">Observaciones</div>
+            <div class="font-medium text-slate-800">{{ cita.observaciones|default:"—" }}</div>
+          </div>
+        </div>
+      {% endif %}
+
+      {# Marcas informativas #}
+      <div class="mt-3 text-xs text-slate-500">
+        {% if cita.inicio_atencion or cita.fin_atencion %}
+          <span>Atendida:
+            {% if cita.inicio_atencion %} {{ cita.inicio_atencion|date:"d/m/Y H:i" }} {% endif %}
+            {% if cita.fin_atencion %} — {{ cita.fin_atencion|date:"d/m/Y H:i" }} {% endif %}
+            {% if cita.duracion_real_min %} ({{ cita.duracion_real_min }} min){% endif %}
+          </span>
+        {% endif %}
+      </div>
+    </div>
+  </td>
+</tr>

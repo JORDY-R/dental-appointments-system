@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Pacientes{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Tarjetas -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-2">
+    <div class="bg-white rounded-2xl shadow p-4">
+      <div class="text-slate-500 text-sm">Pacientes</div>
+      <div class="text-3xl font-bold text-slate-900">{{ cards.total_pacientes }}</div>
+    </div>
+    <div class="bg-white rounded-2xl shadow p-4">
+      <div class="text-slate-500 text-sm">Citas (total)</div>
+      <div class="text-3xl font-bold text-slate-900">{{ cards.total_citas }}</div>
+    </div>
+    <div class="bg-white rounded-2xl shadow p-4">
+      <div class="text-slate-500 text-sm">Citas (mes actual)</div>
+      <div class="text-3xl font-bold text-slate-900">{{ cards.total_citas_mes }}</div>
+    </div>
+  </div>
+
+  <!-- Tabs como links (cambia de página) -->
+{% include "agenda/dashboard/_nav.html" with active_tab="pacientes" %}
+
+  <!-- Gráficas de pacientes -->
+  <!-- Gráficas de pacientes -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="bg-white rounded-2xl shadow p-5">
+      <div class="font-semibold text-slate-900 mb-4">Pacientes por rango de edad</div>
+      <canvas id="chartEdad" height="140"></canvas>
+    </div>
+    <div class="bg-white rounded-2xl shadow p-5">
+      <div class="font-semibold text-slate-900 mb-4">Pacientes por sexo</div>
+      <canvas id="chartSexo" height="140"></canvas>
+    </div>
+  </div>
+
+  <!-- Nueva fila: Top 3 pacientes -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+    <div class="bg-white rounded-2xl shadow p-5">
+      <div class="font-semibold text-slate-900 mb-4">
+        Top 3 pacientes con más citas
+      </div>
+      <canvas id="chartTopPacientes" height="140"></canvas>
+    </div>
+  </div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  const edades       = {{ edades|safe }};
+  const sexos        = {{ sexos|safe }};
+  const topPacientes = {{ top_pacientes|safe }};
+
+  // Pacientes por rango de edad
+  new Chart(document.getElementById('chartEdad'), {
+    type: 'bar',
+    data: { labels: edades.labels, datasets: [{ label: 'Pacientes', data: edades.values }] },
+    options: { responsive: true, plugins: { legend: { display: false } } }
+  });
+
+  // Pacientes por sexo
+  new Chart(document.getElementById('chartSexo'), {
+    type: 'doughnut',
+    data: { labels: sexos.labels, datasets: [{ data: sexos.values }] },
+    options: { responsive: true }
+  });
+
+  // Top 3 pacientes con más citas (barras horizontales)
+  new Chart(document.getElementById('chartTopPacientes'), {
+    type: 'bar',
+    data: {
+      labels: topPacientes.labels,
+      datasets: [{
+        label: 'Número de citas',
+        data: topPacientes.values
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      indexAxis: 'y',  // barras horizontales
+      scales: {
+        x: {
+          beginAtZero: true,
+          ticks: { stepSize: 1 }
+        }
+      }
+    }
+  });
+</script>
+
+
+{% endblock %}

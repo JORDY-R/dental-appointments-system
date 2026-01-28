@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}Pacientes{% endblock %}
+{% block page_title %}Pacientes ({{ total }}){% endblock %}
+
+{% block content %}
+
+<form method="get" class="mb-4 flex flex-wrap items-center gap-3">
+  <div class="search-wrapper w-full sm:w-72">
+    <span class="text-slate-400 text-sm">🔍</span>
+    <input
+      type="text"
+      name="q"
+      value="{{ q }}"
+      placeholder="Buscar pacientes…"
+      class="border border-slate-300 rounded-xl px-4 py-2 w-[420px] shadow-sm focus:ring-2 focus:ring-sky-300 focus:outline-none"
+    />
+  </div>
+
+  <button class="bg-blue-600 text-white px-4 py-2 rounded-full text-sm hover:bg-blue-700 transition">
+    Buscar
+  </button>
+
+  {% if q %}
+    <a href="?" class="text-blue-600 hover:underline text-sm">
+      Limpiar
+    </a>
+  {% endif %}
+
+  {% if request.user.is_authenticated and request.user.rol == 'admin' or request.user.rol == 'recepcionista' %}
+    <a href="{% url 'pacientes:nuevo' %}"
+       class="ml-auto inline-flex items-center px-4 py-2 bg-emerald-600 text-white text-sm font-medium btn-primary-rounded hover:bg-emerald-700">
+      + Nuevo paciente
+    </a>
+  {% endif %}
+</form>
+
+<p class="page-meta mb-3 flex items-center gap-3 text-sm">
+  <span>
+    Total: <span class="font-semibold text-slate-800">{{ total }}</span> paciente{{ total|pluralize }}
+    {% if q %} • filtrado por: “<span class="font-medium">{{ q }}</span>”{% endif %}
+  </span>
+
+  {% if nuevos_total %}
+    <span id="badge-nuevos"
+          class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">
+      {{ nuevos_total }} nuevo{{ nuevos_total|pluralize }} registrado{{ nuevos_total|pluralize }}
+    </span>
+  {% endif %}
+</p>
+
+<style>
+  .paciente-nuevo {
+    animation: pacienteBlink 1s linear infinite;
+  }
+  @keyframes pacienteBlink {
+    0%, 100% { background-color: #fffbe6; }
+    50%      { background-color: #ffeaa7; }
+  }
+</style>
+
+<div class="page-card p-4 overflow-x-auto">
+  {% if pacientes %}
+    <table class="patients-table text-left text-sm">
+      <thead>
+        <tr>
+          <th class="px-3">#</th>
+          <th class="px-3">Nombres</th>
+          <th class="px-3">Apellidos</th>
+          <th class="px-3">Cédula</th>
+          <th class="px-3">Teléfono</th>
+          <th class="px-3">Email</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in pacientes %}
+          {% if request.user.is_authenticated and request.user.rol == 'admin' %}
+            <tr
+              class="clickable-row {% if p.id in nuevos_ids %}paciente-nuevo{% endif %}"
+              data-href="{% url 'pacientes:detalle' p.pk %}"
+              tabindex="0"
+              aria-label="Ver detalles de {{ p.nombres }} {{ p.apellidos }}"
+            >
+          {% else %}
+            <tr class="{% if p.id in nuevos_ids %}paciente-nuevo{% endif %}">
+          {% endif %}
+              <td class="px-3">
+                {{ forloop.counter|add:pacientes.start_index|add:"-1" }}
+              </td>
+              <td class="px-3 text-slate-800 font-medium">{{ p.nombres }}</td>
+              <td class="px-3 text-slate-700">{{ p.apellidos }}</td>
+              <td class="px-3 is-mono">{{ p.cedula|default:"—" }}</td>
+              <td class="px-3 is-mono">{{ p.telefono_fmt|default:"—" }}</td>
+              <td class="px-3 text-slate-700">{{ p.email|default:"—" }}</td>
+            </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {% if pacientes.paginator.num_pages > 1 %}
+      <nav class="mt-4 flex items-center gap-2 text-sm">
+        {% if pacientes.has_previous %}
+          <a class="px-3 py-1 border rounded-full hover:bg-gray-50"
+             href="?q={{ q }}&page={{ pacientes.previous_page_number }}">« Anterior</a>
+        {% else %}
+          <span class="px-3 py-1 border rounded-full text-gray-400">« Anterior</span>
+        {% endif %}
+
+        <span class="px-3 py-1 text-slate-500">
+          Página <span class="font-semibold text-slate-800">{{ pacientes.number }}</span>
+          de {{ pacientes.paginator.num_pages }}
+        </span>
+
+        {% if pacientes.has_next %}
+          <a class="px-3 py-1 border rounded-full hover:bg-gray-50"
+             href="?q={{ q }}&page={{ pacientes.next_page_number }}">Siguiente »</a>
+        {% else %}
+          <span class="px-3 py-1 border rounded-full text-gray-400">Siguiente »</span>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <p class="text-gray-500 text-sm">Aún no hay pacientes registrados.</p>
+  {% endif %}
+</div>
+
+<script>
+  // Auto-recarga cada 25s SOLO en este listado
+  setInterval(function () {
+    window.location.reload();
+  }, 25000);
+
+  // Helper para CSRF (lee la cookie csrftoken estándar de Django)
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+      const cookies = document.cookie.split(';');
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          break;
+        }
+      }
+    }
+    return cookieValue;
+  }
+
+  let nuevosMarcados = false;
+
+  function ackPacientesNuevos() {
+    if (nuevosMarcados) return;
+    const badge = document.getElementById('badge-nuevos');
+    const filasNuevas = document.querySelectorAll('.paciente-nuevo');
+    if (!badge && filasNuevas.length === 0) return;
+
+    nuevosMarcados = true;
+
+    fetch("{% url 'pacientes:ack_pacientes_nuevos' %}", {
+      method: "POST",
+      headers: {
+        "X-CSRFToken": getCookie('csrftoken'),
+        "X-Requested-With": "XMLHttpRequest"
+      }
+    }).then(function () {
+      // Quitamos parpadeo y badge en la UI sin recargar
+      filasNuevas.forEach(function (tr) {
+        tr.classList.remove('paciente-nuevo');
+      });
+      if (badge) {
+        badge.remove();
+      }
+    }).catch(function (err) {
+      console.error("Error al marcar pacientes nuevos:", err);
+    });
+  }
+
+  // Clic en cualquier parte de la tabla de pacientes => marcar como vistos
+  document.addEventListener('click', function (e) {
+    const tabla = document.querySelector('.patients-table');
+    if (tabla && tabla.contains(e.target)) {
+      ackPacientesNuevos();
+    }
+  });
+
+  // Navegación de filas clickeables para admin
+  document.addEventListener('click', function (e) {
+    const tr = e.target.closest('tr.clickable-row');
+    if (tr && e.button === 0 && e.target.tagName !== 'A') {
+      window.location.href = tr.dataset.href;
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      const tr = e.target.closest('tr.clickable-row');
+      if (tr) {
+        window.location.href = tr.dataset.href;
+      }
+    }
+  });
+</script>
+
+{% endblock %}

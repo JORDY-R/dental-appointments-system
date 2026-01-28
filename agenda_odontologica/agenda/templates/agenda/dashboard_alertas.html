@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Alertas{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+  <!-- Tarjetas -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+    <div class="bg-white rounded-2xl shadow p-4">
+      <div class="text-slate-500 text-sm">Pacientes</div>
+      <div id="card-total-pac" class="text-3xl font-bold text-slate-900">—</div>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow p-4">
+      <div class="text-slate-500 text-sm">Citas (total)</div>
+      <div id="card-total-citas" class="text-3xl font-bold text-slate-900">—</div>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow p-4">
+      <div class="text-slate-500 text-sm">Citas (mes actual)</div>
+      <div id="card-total-mes" class="text-3xl font-bold text-slate-900">—</div>
+    </div>
+  </div>
+
+  <!-- Navegación -->
+    {% include "agenda/dashboard/_nav.html" with active_tab="alertas" %}
+
+  <!-- Alertas -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="bg-white rounded-2xl shadow p-5">
+      <div class="text-slate-500 text-sm">Próximas 24h</div>
+      <div id="a-prox" class="text-4xl font-bold text-slate-900">—</div>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow p-5">
+      <div class="text-slate-500 text-sm">Vencidas pendientes</div>
+      <div id="a-venc" class="text-4xl font-bold text-amber-600">—</div>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow p-5">
+      <div class="text-slate-500 text-sm">No asistidas (14 días)</div>
+      <div id="a-noas" class="text-4xl font-bold text-rose-600">—</div>
+    </div>
+
+
+
+    <div class="bg-white rounded-2xl shadow p-5 lg:col-span-2">
+      <div class="font-semibold text-slate-900 mb-4">Próximas 10 citas</div>
+      <div id="lista-proximas" class="divide-y">
+        <!-- se llena por JS -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const DASH = {{ dash_json|safe }};
+
+  // KPIs
+  document.getElementById('card-total-pac').textContent   = DASH.cards.total_pacientes;
+  document.getElementById('card-total-citas').textContent = DASH.cards.total_citas;
+  document.getElementById('card-total-mes').textContent   = DASH.cards.total_citas_mes;
+
+  // Alertas
+  document.getElementById('a-prox').textContent = DASH.alertas.proximas_24h;
+  document.getElementById('a-venc').textContent = DASH.alertas.vencidas_pend;
+  document.getElementById('a-noas').textContent = DASH.alertas.no_asist_14d;
+
+  // Lista próximas
+  const cont = document.getElementById('lista-proximas');
+  if (DASH.alertas.lista.length === 0) {
+    cont.innerHTML = '<div class="text-slate-400">Sin citas próximas.</div>';
+  } else {
+    cont.innerHTML = DASH.alertas.lista.map(item => `
+      <div class="py-2 flex justify-between">
+        <div class="font-medium text-slate-900">${item.fecha}</div>
+        <div class="text-slate-600">${item.motivo}</div>
+      </div>
+    `).join('');
+  }
+</script>
+{% endblock %}

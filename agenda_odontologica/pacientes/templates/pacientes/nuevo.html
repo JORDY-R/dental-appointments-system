@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Registrar paciente{% endblock %}
+{% block page_title %}Registrar paciente{% endblock %}
+
+{% block content %}
+<div class="mb-4 flex items-center justify-between">
+  <a href="{% url 'pacientes:lista' %}"
+     class="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50">
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+    </svg>
+    Volver a pacientes
+  </a>
+</div>
+
+<div class="max-w-2xl mx-auto">
+  <div class="bg-white rounded-2xl shadow p-6">
+    <form method="post" class="space-y-4">
+      {% csrf_token %}
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700">Nombres</label>
+        {{ form.nombres }}
+        {% if form.nombres.errors %}<p class="text-red-600 text-sm">{{ form.nombres.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700">Apellidos</label>
+        {{ form.apellidos }}
+        {% if form.apellidos.errors %}<p class="text-red-600 text-sm">{{ form.apellidos.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700">Cédula</label>
+        {{ form.cedula }}
+        {% if form.cedula.errors %}<p class="text-red-600 text-sm">{{ form.cedula.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700">Teléfono</label>
+        {{ form.telefono }}
+        <p class="text-xs text-slate-500 mt-1">Escribir el numero sin el cero → 991234567</p>
+        {% if form.telefono.errors %}<p class="text-red-600 text-sm">{{ form.telefono.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700">Email</label>
+        {{ form.email }}
+        {% if form.email.errors %}<p class="text-red-600 text-sm">{{ form.email.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700">Género</label>
+        {{ form.sexo }}
+        {% if form.sexo.errors %}<p class="text-red-600 text-sm">{{ form.sexo.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700">Fecha de nacimiento</label>
+        {{ form.fecha_nacimiento }}
+        {% if form.fecha_nacimiento.errors %}<p class="text-red-600 text-sm">{{ form.fecha_nacimiento.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="flex items-center justify-end gap-3 pt-2">
+        <a href="{% url 'pacientes:lista' %}"
+           class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50">
+          Cancelar
+        </a>
+        <button type="submit"
+                class="px-4 py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700">
+          Guardar
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const tel = document.getElementById("id_telefono");
+    if (!tel) return;
+
+    // Si está vacío, inicializa con +593
+    if (!tel.value) tel.value = "+593";
+
+    // Mantener prefijo +593 y solo dígitos después
+    tel.addEventListener("input", () => {
+      let v = tel.value.replace(/[^\d+]/g, "");        // solo + y dígitos
+      if (!v.startsWith("+593")) {
+        v = "+593" + v.replace(/^\+?593?/, "");        // re-inyecta +593
+      }
+      // opcional: limita largo máximo
+      if (v.length > 13) v = v.slice(0, 13);
+      tel.value = v;
+    });
+
+    // No permitir borrar completamente el prefijo
+    tel.addEventListener("keydown", (e) => {
+      const pos = tel.selectionStart;
+      if ((pos || 0) <= 4 && (e.key === "Backspace" || e.key === "Delete")) {
+        e.preventDefault();
+      }
+    });
+  })();
+</script>
+{% endblock %}

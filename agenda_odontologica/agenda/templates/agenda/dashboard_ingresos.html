@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Ingresos{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+  <!-- Tarjetas generales -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+    <div class="bg-white rounded-2xl shadow p-4">
+      <div class="text-slate-500 text-sm">Pacientes</div>
+      <div class="text-3xl font-bold text-slate-900">
+        {{ total_pacientes|default:"—" }}
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow p-4">
+      <div class="text-slate-500 text-sm">Citas (total)</div>
+      <div class="text-3xl font-bold text-slate-900">
+        {{ total_citas|default:"—" }}
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow p-4">
+      <div class="text-slate-500 text-sm">Citas (mes actual)</div>
+      <div class="text-3xl font-bold text-slate-900">
+        {{ total_citas_mes|default:"—" }}
+      </div>
+    </div>
+  </div>
+
+  <!-- Navegación -->
+  {% include "agenda/dashboard/_nav.html" with active_tab="ingresos" %}
+
+  <!-- Tarjetas específicas de ingresos -->
+  <!-- Tarjetas específicas de ingresos -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+    <div class="bg-white rounded-2xl shadow p-4">
+      <div class="text-slate-500 text-sm">
+        Ingresos acumulados históricos
+      </div>
+      <div id="kpi-historico" class="text-3xl font-bold text-slate-900">—</div>
+      <div class="text-xs text-slate-400 mt-1">
+        Suma de todas las citas finalizadas.
+      </div>
+    </div>
+    <div class="bg-white rounded-2xl shadow p-4">
+      <div class="text-slate-500 text-sm">
+        Ingresos este mes
+      </div>
+      <div id="kpi-mes" class="text-3xl font-bold text-slate-900">—</div>
+      <div class="text-xs text-slate-400 mt-1">
+        Solo citas finalizadas en el mes actual.
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Gráficas -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="bg-white rounded-2xl shadow p-5">
+      <div class="font-semibold text-slate-900 mb-4">Ingresos por día (últimos 30)</div>
+      <canvas id="chartDia" height="140"></canvas>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow p-5">
+      <div class="font-semibold text-slate-900 mb-4">Ingresos por mes (últimos 12)</div>
+      <canvas id="chartMes" height="140"></canvas>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow p-5">
+      <div class="font-semibold text-slate-900 mb-4">Top 5 motivos por ingreso</div>
+      <canvas id="chartMotivos" height="140"></canvas>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  const DATA = {{ data_json|safe }};
+  const cur  = DATA.currency_hint || '';
+
+  // KPIs
+  const fm = n => (DATA.has_money ? (cur + ' ' + n.toLocaleString()) : n.toLocaleString());
+  document.getElementById('kpi-historico').textContent = fm(DATA.kpis.total_historico);
+  document.getElementById('kpi-mes').textContent       = fm(DATA.kpis.total_mes);
+  
+  // Charts
+  new Chart(document.getElementById('chartDia'), {
+    type: 'line',
+    data: { labels: DATA.series_dias.labels, datasets: [{ label: DATA.has_money ? 'Ingresos' : 'Citas', data: DATA.series_dias.values, tension: 0.3, fill: false }] },
+    options: { responsive: true, scales: { y: { beginAtZero: true } } }
+  });
+
+  new Chart(document.getElementById('chartMes'), {
+    type: 'bar',
+    data: { labels: DATA.series_meses.labels, datasets: [{ label: DATA.has_money ? 'Ingresos' : 'Citas', data: DATA.series_meses.values }] },
+    options: { responsive: true, plugins: { legend: { display: false } } }
+  });
+
+  new Chart(document.getElementById('chartMotivos'), {
+    type: 'bar',
+    data: { labels: DATA.motivos.labels, datasets: [{ label: DATA.has_money ? 'Ingresos' : 'Citas', data: DATA.motivos.values }] },
+    options: { responsive: true, plugins: { legend: { display: false } } }
+  });
+</script>
+{% endblock %}

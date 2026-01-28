@@ -1,0 +1,412 @@
+/* ====== Estilos globales ligeros ====== */
+
+body {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* Contenedor general de cada página (cards) */
+.page-card {
+  background: #ffffff;
+  border-radius: 1.25rem;
+  box-shadow: 0 18px 45px rgba(15, 23, 42, 0.09);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+/* Pequeño glow al hacer hover sobre la card */
+.page-card:hover {
+  box-shadow: 0 22px 55px rgba(15, 23, 42, 0.12);
+}
+
+/* ====== Tabla de pacientes ====== */
+
+.patients-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+}
+
+.patients-table thead th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #64748b;
+  background: #f8fafc;
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.patients-table thead th:first-child {
+  border-top-left-radius: 0.75rem;
+}
+
+.patients-table thead th:last-child {
+  border-top-right-radius: 0.75rem;
+}
+
+.patients-table tbody tr {
+  transition: background-color 0.15s ease, transform 0.06s ease;
+}
+
+.patients-table tbody tr:nth-child(even) {
+  background-color: #f9fafb;
+}
+
+.patients-table tbody td {
+  padding-top: 0.6rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+/* Fila “clickeable” (solo admin) */
+.patients-table tbody tr.clickable-row {
+  cursor: pointer;
+}
+
+.patients-table tbody tr.clickable-row:hover {
+  background-color: #eff6ff;
+  transform: translateY(-1px);
+}
+
+/* Pequeño indicador al pasar el mouse (solo admin) */
+.patients-table tbody tr.clickable-row:hover td:first-child::before {
+  content: "›";
+  display: inline-block;
+  margin-right: 0.25rem;
+  color: #2563eb;
+}
+
+/* Texto de cédula / teléfono más uniforme */
+.patients-table td.is-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 0.78rem;
+  color: #4b5563;
+}
+
+/* ====== Buscador ====== */
+
+.search-wrapper {
+  border-radius: 9999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  padding-inline: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.search-wrapper:focus-within {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.3);
+  background: #ffffff;
+}
+
+.search-input {
+  border: none;
+  background: transparent;
+  outline: none;
+  width: 100%;
+  font-size: 0.875rem;
+  color: #0f172a;
+}
+
+/* Botón “Nuevo paciente” un poquito más pro */
+.btn-primary-rounded {
+  border-radius: 9999px;
+  box-shadow: 0 12px 30px rgba(5, 150, 105, 0.35);
+}
+
+/* Texto de resumen superior */
+.page-meta {
+  font-size: 0.8rem;
+  color: #6b7280;
+}
+
+/* estilos del menu lateral */
+/* ==== SIDEBAR FIJO (versión definitiva) ==== */
+
+/* Barra lateral fija a la izquierda, altura de toda la pantalla */
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 260px;
+  background: #ffffff;
+  border-right: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  /* OJO: sin transition en width para evitar el “abre y cierra” al cambiar de página */
+}
+
+/* Contenido se desplaza a la derecha del sidebar */
+.main-with-sidebar {
+  margin-left: 260px;
+}
+
+/* Logo + nombre app */
+.sidebar-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.sidebar-logo {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1rem 0.75rem;
+  border-bottom: 1px solid #eef2ff;
+}
+
+.sidebar-logo-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #22c55e;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sidebar-logo-text {
+  line-height: 1.1;
+}
+
+.sidebar-logo-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.sidebar-logo-subtitle {
+  font-size: 0.7rem;
+  color: #6b7280;
+}
+
+/* Navegación centrada en columna */
+.sidebar-nav {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1rem;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 0.75rem;
+  font-size: 0.9rem;
+  color: #4b5563;
+  text-decoration: none;
+}
+
+.sidebar-link:hover {
+  background: #f1f5f9;
+}
+
+.sidebar-link-active {
+  background: #e0f2fe;
+  color: #0369a1;
+  font-weight: 500;
+}
+
+.sidebar-icon {
+  width: 20px;
+  text-align: center;
+}
+
+/* Footer con el botón para colapsar */
+.sidebar-footer {
+  padding: 0.75rem 1rem 1rem;
+}
+
+.sidebar-toggle-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #6b7280;
+  cursor: pointer;
+}
+
+.sidebar-toggle-btn:hover {
+  background: #f9fafb;
+}
+
+/* ===== Estado colapsado ===== */
+
+body.sidebar-collapsed .sidebar {
+  width: 80px;
+}
+
+body.sidebar-collapsed .main-with-sidebar {
+  margin-left: 80px;
+}
+
+/* Esconde los textos cuando está colapsado */
+body.sidebar-collapsed .sidebar-logo-text,
+body.sidebar-collapsed .sidebar-link-label,
+body.sidebar-collapsed .sidebar-toggle-label {
+  display: none;
+}
+
+/* Centra los iconos al colapsar */
+body.sidebar-collapsed .sidebar-link {
+  justify-content: center;
+}
+
+body.sidebar-collapsed .sidebar-logo {
+  justify-content: center;
+}
+
+/* ===================== LOGIN ===================== */
+
+.login-bg {
+  background: radial-gradient(circle at top left, #e0f2fe 0, #f8fafc 45%, #eef2ff 100%);
+}
+
+/* burbujas decorativas */
+.login-bubble {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(56,189,248,0.18), rgba(59,130,246,0.02));
+  filter: blur(0.5px);
+  animation: login-float 18s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.login-bubble.bubble-1 {
+  width: 320px;
+  height: 320px;
+  top: -80px;
+  right: 8%;
+}
+
+.login-bubble.bubble-2 {
+  width: 220px;
+  height: 220px;
+  bottom: -60px;
+  left: 12%;
+  animation-delay: -6s;
+}
+
+.login-bubble.bubble-3 {
+  width: 160px;
+  height: 160px;
+  top: 20%;
+  left: 55%;
+  animation-delay: -12s;
+}
+
+@keyframes login-float {
+  0%, 100% { transform: translateY(0) translateX(0); opacity: 0.9; }
+  50%      { transform: translateY(-14px) translateX(6px); opacity: 0.65; }
+}
+
+/* card de login */
+.login-card {
+  backdrop-filter: blur(4px);
+  animation: login-card-in 0.5s ease-out;
+}
+
+@keyframes login-card-in {
+  from {
+    transform: translateY(10px) scale(0.98);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+/* panel lateral */
+.login-panel {
+  animation: login-panel-in 0.6s ease-out;
+}
+
+@keyframes login-panel-in {
+  from {
+    transform: translateX(-10px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+/* inputs dentro del login */
+.login-card input[type="text"],
+.login-card input[type="email"],
+.login-card input[type="password"] {
+  width: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid #e2e8f0;
+  padding: 0.6rem 0.85rem;
+  padding-right: 2.4rem; /* espacio para el ojito */
+  font-size: 0.875rem;
+  color: #0f172a;
+  background-color: #f8fafc;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.login-card input[type="text"]:focus,
+.login-card input[type="email"]:focus,
+.login-card input[type="password"]:focus {
+  outline: none;
+  border-color: #0284c7;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+  background-color: #ffffff;
+}
+
+/* el login fondo a toda vista ===== */
+.auth-page {
+  min-height: 100vh;           /* ocupa toda la altura de la ventana */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  background:
+    radial-gradient(circle at 0% 0%, rgba(56, 189, 248, 0.25) 0, transparent 55%),
+    radial-gradient(circle at 100% 0%, rgba(59, 130, 246, 0.20) 0, transparent 55%),
+    radial-gradient(circle at 100% 100%, rgba(34, 197, 94, 0.18) 0, transparent 55%),
+    linear-gradient(to bottom, #eef4ff, #f9fbff);
+}
+
+/* registro */
+.pw-toggle-btn {
+  position: absolute;
+  inset-block: 0;
+  right: 0.75rem;
+  display: flex;
+  align-items: center;
+  font-size: 0.85rem;
+  color: #9ca3af; /* slate-400 */
+  cursor: pointer;
+  background: transparent;
+  border: none;
+}
+.pw-toggle-btn:hover {
+  color: #4b5563; /* slate-600 */
+}
+ /* registro */
+
+/* Solo el botón principal (submit) del formulario */
+.auth-card button[type="submit"] {
+  width: 100%;
+  /* tus estilos de botón principal aquí */
+}

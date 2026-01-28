@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Crear cuenta{% endblock %}
+
+{# Usamos el mismo fondo completo que en login #}
+{% block section_class %}
+  auth-page flex items-center justify-center px-4
+{% endblock %}
+
+{% block content %}
+<div class="auth-card max-w-md w-full">
+  <div class="mb-6 text-center">
+    <h1 class="text-2xl font-semibold text-slate-900">Crear cuenta</h1>
+    <p class="mt-1 text-sm text-slate-500">
+      Registra un usuario para acceder al panel de
+      <span class="font-semibold text-sky-700">OdontoBot</span>.
+    </p>
+  </div>
+
+  {% if messages %}
+    {% for m in messages %}
+      <p class="mb-3 text-sm {% if m.tags == 'error' %}text-red-600{% else %}text-emerald-600{% endif %}">
+        {{ m }}
+      </p>
+    {% endfor %}
+  {% endif %}
+
+  <form method="post" class="space-y-3" novalidate>
+    {% csrf_token %}
+
+    <div>
+      <label class="block text-sm font-medium text-slate-700">Correo</label>
+      {{ form.email }}
+      {% if form.email.errors %}
+        <p class="text-xs text-red-600">{{ form.email.errors.0 }}</p>
+      {% endif %}
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium text-slate-700">Nombres</label>
+      {{ form.nombres }}
+      {% if form.nombres.errors %}
+        <p class="text-xs text-red-600">{{ form.nombres.errors.0 }}</p>
+      {% endif %}
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium text-slate-700">Rol</label>
+      {{ form.rol }}
+      {% if form.rol.errors %}
+        <p class="text-xs text-red-600">{{ form.rol.errors.0 }}</p>
+      {% endif %}
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium text-slate-700">Contraseña</label>
+      <div class="relative">
+        {{ form.password1 }}
+        <button
+          type="button"
+          class="pw-toggle-btn"
+          data-toggle-password="id_password1"
+          aria-label="Mostrar u ocultar contraseña"
+        >
+          👁️
+        </button>
+      </div>
+      {% if form.password1.errors %}
+        <p class="text-xs text-red-600">{{ form.password1.errors.0 }}</p>
+      {% endif %}
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium text-slate-700">Confirmación</label>
+      <div class="relative">
+        {{ form.password2 }}
+        <button
+          type="button"
+          class="pw-toggle-btn"
+          data-toggle-password="id_password2"
+          aria-label="Mostrar u ocultar contraseña"
+        >
+          👁️
+        </button>
+      </div>
+      {% if form.password2.errors %}
+        <p class="text-xs text-red-600">{{ form.password2.errors.0 }}</p>
+      {% endif %}
+    </div>
+
+    <button
+      type="submit"
+      class="w-full mt-2 rounded-lg bg-emerald-600 text-white py-2.5 font-medium hover:bg-emerald-700 transition"
+    >
+      Crear cuenta
+    </button>
+  </form>
+
+  <p class="text-center text-sm text-slate-600 mt-4">
+    ¿Ya tienes cuenta?
+    <a href="{% url 'usuarios:login' %}" class="text-sky-700 font-medium hover:underline">
+      Inicia sesión
+    </a>
+  </p>
+</div>
+
+{# Script para el ojito (puedes reutilizar el mismo que pusimos en login) #}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('[data-toggle-password]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const inputId = btn.getAttribute('data-toggle-password');
+        const input = document.getElementById(inputId);
+        if (!input) return;
+
+        const isHidden = input.type === 'password';
+        input.type = isHidden ? 'text' : 'password';
+        btn.textContent = isHidden ? '🙈' : '👁️';
+      });
+    });
+  });
+</script>
+{% endblock %}
